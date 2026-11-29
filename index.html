@@ -1,0 +1,1911 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
+  <title>AERO WAVE // OGG → WAV リキッドガラス変換スタジオ</title>
+
+  <!-- Google Fonts: M PLUS 1p (Thin 100 to Black 900) & Material Symbols Rounded -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=M+PLUS+1p:wght@100;300;400;500;700;800;900&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,300..600,0..1,0" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            mplus: ['"M PLUS 1p"', 'sans-serif'],
+          },
+          colors: {
+            aeroSky: '#7da2b8',
+            aeroAqua: '#58788f',
+            aeroLime: '#8cb3a6',
+            vaporPink: '#b88ca4',
+            vaporCyan: '#7ea8b0',
+            vaporViolet: '#6e6485',
+            deepHorizon: '#101521',
+          },
+          boxShadow: {
+            'aero-glass': '0 20px 50px rgba(12, 18, 30, 0.38), inset 0 1px 1px rgba(255, 255, 255, 0.35), inset 0 -1px 2px rgba(184, 140, 164, 0.14)',
+            'aero-orb': '0 10px 30px rgba(126, 168, 176, 0.22), inset 0 4px 12px rgba(255, 255, 255, 0.55)',
+            'vapor-glow': '0 10px 28px rgba(16, 21, 33, 0.45), 0 0 36px rgba(125, 162, 184, 0.16)',
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    /* ==========================================================================
+       CUSTOM STYLES: MUTED FRUTIGER AERO x VAPORWAVE x LENS-BLURRED GLASS UI
+       ========================================================================== */
+    :root {
+      --ease-liquid: cubic-bezier(0.22, 1, 0.36, 1);
+      --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      font-family: 'M PLUS 1p', sans-serif;
+      background-color: #0f1420;
+      color: #e6ecf2;
+      overflow-x: hidden;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      overflow-x: hidden;
+      background: radial-gradient(circle at 22% 18%, rgba(125, 162, 184, 0.14), transparent 50%),
+                  radial-gradient(circle at 80% 24%, rgba(184, 140, 164, 0.13), transparent 52%),
+                  radial-gradient(circle at 50% 85%, rgba(140, 179, 166, 0.10), transparent 55%),
+                  linear-gradient(180deg, #0f1522 0%, #141a29 50%, #181624 100%);
+    }
+
+    /* Fullscreen WebGL Refractive Glass Wave Canvas with Lens Blur */
+    #glass-shader-canvas {
+      position: fixed;
+      inset: -24px;
+      width: calc(100vw + 48px);
+      height: calc(100vh + 48px);
+      z-index: 0;
+      pointer-events: none;
+      filter: blur(18px) saturate(78%);
+      -webkit-filter: blur(18px) saturate(78%);
+      transform: scale(1.04);
+    }
+
+    /* Soft Optical Lens Diffusion Layer over Background */
+    .lens-blur-veil {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      pointer-events: none;
+      backdrop-filter: blur(14px) saturate(85%);
+      -webkit-backdrop-filter: blur(14px) saturate(85%);
+      background: radial-gradient(circle at 50% 35%, rgba(226, 234, 242, 0.03), rgba(13, 18, 28, 0.28) 85%);
+    }
+
+    /* Muted Vaporwave Perspective Horizon Grid Overlay (Soft Depth-of-Field Blur) */
+    .vapor-grid-floor {
+      position: fixed;
+      left: -25%;
+      right: -25%;
+      bottom: -12vh;
+      height: 44vh;
+      z-index: 1;
+      pointer-events: none;
+      background-image:
+        linear-gradient(to right, rgba(126, 168, 176, 0.13) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(184, 140, 164, 0.15) 1px, transparent 1px);
+      background-size: 60px 38px;
+      transform: perspective(440px) rotateX(68deg);
+      transform-origin: center bottom;
+      filter: blur(2.5px);
+      mask-image: linear-gradient(to top, rgba(0, 0, 0, 0.72) 8%, transparent 92%);
+      -webkit-mask-image: linear-gradient(to top, rgba(0, 0, 0, 0.72) 8%, transparent 92%);
+      animation: gridDrift 18s linear infinite;
+    }
+
+    @keyframes gridDrift {
+      0% { background-position: 0 0; }
+      100% { background-position: 0 38px; }
+    }
+
+    /* Frosted Smoky Glass Panel */
+    .aero-glass-card {
+      position: relative;
+      background: linear-gradient(
+        135deg,
+        rgba(235, 242, 248, 0.10) 0%,
+        rgba(218, 228, 238, 0.05) 52%,
+        rgba(125, 162, 184, 0.07) 100%
+      );
+      backdrop-filter: blur(26px) saturate(115%);
+      -webkit-backdrop-filter: blur(26px) saturate(115%);
+      border: 1px solid rgba(230, 238, 246, 0.22);
+      box-shadow:
+        0 18px 44px rgba(8, 12, 22, 0.42),
+        inset 0 1px 1px rgba(255, 255, 255, 0.36),
+        inset 0 -1px 1px rgba(126, 168, 176, 0.14);
+      transition: transform 0.55s var(--ease-liquid), box-shadow 0.55s var(--ease-liquid), border-color 0.4s ease;
+    }
+
+    /* Subtle Frutiger Aero Specular Top Reflection Sheen */
+    .aero-glass-card::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 7%;
+      right: 7%;
+      height: 32%;
+      border-radius: 9999px;
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0) 100%);
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    .aero-glass-card:hover {
+      border-color: rgba(140, 179, 166, 0.38);
+      box-shadow:
+        0 22px 52px rgba(10, 15, 26, 0.48),
+        inset 0 1px 1px rgba(255, 255, 255, 0.45),
+        inset 0 -1px 2px rgba(184, 140, 164, 0.18);
+    }
+
+    /* Muted Frutiger Aero Gel Button */
+    .aero-gel-btn {
+      position: relative;
+      overflow: hidden;
+      background: linear-gradient(180deg, #9ec2c9 0%, #6f99ab 54%, #52788a 100%);
+      border: 1px solid rgba(235, 243, 248, 0.52);
+      box-shadow:
+        0 8px 22px rgba(15, 24, 36, 0.35),
+        inset 0 1.5px 1.5px rgba(255, 255, 255, 0.65),
+        inset 0 -2px 5px rgba(32, 52, 66, 0.38);
+      transition: transform 0.28s var(--ease-spring), filter 0.28s ease, box-shadow 0.28s ease;
+    }
+
+    .aero-gel-btn::after {
+      content: '';
+      position: absolute;
+      top: 2px;
+      left: 8%;
+      right: 8%;
+      height: 44%;
+      border-radius: 9999px;
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.48) 0%, rgba(255, 255, 255, 0.04) 100%);
+      pointer-events: none;
+    }
+
+    .aero-gel-btn:hover:not(:disabled) {
+      transform: translateY(-2px) scale(1.012);
+      filter: brightness(1.05);
+      box-shadow:
+        0 12px 28px rgba(126, 168, 176, 0.28),
+        inset 0 1.5px 2px rgba(255, 255, 255, 0.75);
+    }
+
+    .aero-gel-btn:active:not(:disabled) {
+      transform: translateY(1px) scale(0.975);
+    }
+
+    /* Muted Vaporwave Dusk Action Gradient Button */
+    .vapor-gel-btn {
+      position: relative;
+      overflow: hidden;
+      background: linear-gradient(135deg, #9e768f 0%, #786c94 52%, #63879c 100%);
+      border: 1px solid rgba(235, 242, 248, 0.45);
+      box-shadow:
+        0 10px 26px rgba(15, 18, 30, 0.42),
+        inset 0 1.5px 1.5px rgba(255, 255, 255, 0.52);
+      transition: transform 0.28s var(--ease-spring), box-shadow 0.28s ease, filter 0.28s ease;
+    }
+
+    .vapor-gel-btn::after {
+      content: '';
+      position: absolute;
+      top: 2px;
+      left: 8%;
+      right: 8%;
+      height: 44%;
+      border-radius: 9999px;
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.38) 0%, rgba(255, 255, 255, 0.03) 100%);
+      pointer-events: none;
+    }
+
+    .vapor-gel-btn:hover:not(:disabled) {
+      transform: translateY(-2px) scale(1.012);
+      filter: brightness(1.06);
+      box-shadow: 0 14px 32px rgba(158, 118, 143, 0.28), 0 0 18px rgba(126, 168, 176, 0.22);
+    }
+
+    .vapor-gel-btn:active:not(:disabled) {
+      transform: scale(0.97);
+    }
+
+    /* Soft Out-of-Focus Frosted Droplet Orbs */
+    .aero-orb {
+      position: fixed;
+      border-radius: 9999px;
+      pointer-events: none;
+      z-index: 1;
+      background: radial-gradient(circle at 32% 28%, rgba(240, 246, 252, 0.38) 0%, rgba(140, 179, 166, 0.14) 32%, rgba(125, 162, 184, 0.08) 66%, rgba(184, 140, 164, 0.10) 100%);
+      box-shadow:
+        inset 0 3px 10px rgba(255, 255, 255, 0.32),
+        inset 0 -4px 12px rgba(88, 120, 143, 0.18),
+        0 12px 32px rgba(10, 16, 28, 0.22);
+      filter: blur(8px);
+      animation: orbFloat 11s ease-in-out infinite alternate;
+    }
+
+    @keyframes orbFloat {
+      0% { transform: translate3d(0, 0, 0) scale(1); }
+      100% { transform: translate3d(12px, -18px, 0) scale(1.05); }
+    }
+
+    /* Easing Scroll Reveal Classes */
+    .scroll-reveal {
+      opacity: 0;
+      transform: translate3d(0, 28px, 0) scale(0.98);
+      transition:
+        opacity 0.9s var(--ease-liquid),
+        transform 0.95s var(--ease-liquid);
+      will-change: opacity, transform;
+    }
+
+    .scroll-reveal.is-visible {
+      opacity: 1;
+      transform: translate3d(0, 0, 0) scale(1);
+    }
+
+    /* Tactile Haptic Visual Pulse Ring (Muted Mist Tone) */
+    .haptic-ripple {
+      position: fixed;
+      width: 24px;
+      height: 24px;
+      border-radius: 9999px;
+      border: 1.5px solid rgba(158, 194, 201, 0.65);
+      box-shadow: 0 0 14px rgba(184, 140, 164, 0.42);
+      pointer-events: none;
+      z-index: 9999;
+      transform: translate(-50%, -50%) scale(0.2);
+      animation: hapticExpand 0.55s var(--ease-liquid) forwards;
+    }
+
+    @keyframes hapticExpand {
+      0% {
+        opacity: 0.85;
+        transform: translate(-50%, -50%) scale(0.25);
+      }
+      100% {
+        opacity: 0;
+        transform: translate(-50%, -50%) scale(3.2);
+      }
+    }
+
+    /* Subtle Haptic Shake on Mobile/Desktop Trigger */
+    @keyframes hapticMicroKick {
+      0% { transform: scale(1); }
+      35% { transform: scale(0.986); }
+      70% { transform: scale(1.006); }
+      100% { transform: scale(1); }
+    }
+
+    .haptic-kick {
+      animation: hapticMicroKick 0.26s var(--ease-spring);
+    }
+
+    /* Google Material Symbols Alignment */
+    .material-symbols-rounded {
+      font-variation-settings: 'FILL' 1, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+      vertical-align: middle;
+      user-select: none;
+      line-height: 1;
+    }
+
+    /* Custom Glass Range Slider */
+    input[type="range"].glass-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 7px;
+      border-radius: 9999px;
+      background: rgba(226, 234, 242, 0.14);
+      border: 1px solid rgba(226, 234, 242, 0.24);
+      outline: none;
+    }
+
+    input[type="range"].glass-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 9999px;
+      background: radial-gradient(circle at 35% 30%, #f4f8fb 0%, #9ec2c9 58%, #58788f 100%);
+      border: 1.5px solid rgba(255, 255, 255, 0.85);
+      box-shadow: 0 0 10px rgba(126, 168, 176, 0.5);
+      cursor: pointer;
+      transition: transform 0.2s var(--ease-spring);
+    }
+
+    input[type="range"].glass-slider::-webkit-slider-thumb:hover {
+      transform: scale(1.16);
+    }
+
+    /* Scrollbar Styling */
+    ::-webkit-scrollbar {
+      width: 7px;
+      height: 7px;
+    }
+    ::-webkit-scrollbar-track {
+      background: rgba(15, 21, 34, 0.55);
+    }
+    ::-webkit-scrollbar-thumb {
+      background: linear-gradient(180deg, #6f99ab, #9e768f);
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+
+<body class="font-mplus antialiased selection:bg-vaporPink selection:text-white">
+  <!-- Interactive WebGL Refractive Glass & Liquid Wave Shader Canvas -->
+  <canvas id="glass-shader-canvas" aria-hidden="true"></canvas>
+
+  <!-- Optical Lens Diffusion Layer -->
+  <div class="lens-blur-veil" aria-hidden="true"></div>
+
+  <!-- Muted Vaporwave Neon Perspective Horizon Grid -->
+  <div class="vapor-grid-floor" aria-hidden="true"></div>
+
+  <!-- Soft Out-of-Focus Frosted Droplet Spheres -->
+  <div class="aero-orb w-32 h-32 top-24 left-[6%] hidden md:block" aria-hidden="true"></div>
+  <div class="aero-orb w-20 h-20 top-48 right-[10%]" style="animation-delay: -3s;" aria-hidden="true"></div>
+  <div class="aero-orb w-28 h-28 bottom-32 left-[12%] hidden lg:block" style="animation-delay: -5.5s;" aria-hidden="true"></div>
+
+  <!-- Top Navigation Bar (Clean Title Without Left Icon or Subtext) -->
+  <header class="sticky top-0 z-40 px-3 sm:px-6 pt-3">
+    <nav class="max-w-7xl mx-auto aero-glass-card rounded-full px-5 sm:px-7 py-2.5 sm:py-3 flex items-center justify-between gap-3">
+      <!-- Brand Title Only -->
+      <div class="flex items-center gap-2.5">
+        <span class="font-black tracking-tight text-base sm:text-xl text-slate-100">
+          AERO WAVE
+        </span>
+        <span class="hidden sm:inline-block text-[10px] font-light tracking-[0.22em] uppercase px-2.5 py-0.5 rounded-full bg-white/10 border border-white/20 text-slate-300">
+          OGG TO WAV
+        </span>
+      </div>
+
+      <!-- Status & Haptics Toggle -->
+      <div class="flex items-center gap-2 sm:gap-3">
+        <!-- Haptic Feedback Toggle Button -->
+        <button
+          id="haptic-toggle-btn"
+          type="button"
+          class="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/15 border border-white/20 text-xs font-medium text-slate-200 transition active:scale-95"
+          title="ハプティクス（触覚フィードバック）切替"
+        >
+          <span id="haptic-icon" class="material-symbols-rounded text-base text-aeroLime">vibration</span>
+          <span class="hidden md:inline font-light">ハプティクス</span>
+          <span id="haptic-state-label" class="font-bold text-aeroLime">ON</span>
+        </button>
+
+        <!-- Shader Wave Mode Button -->
+        <button
+          id="wave-boost-btn"
+          type="button"
+          class="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/15 border border-white/20 text-xs font-medium text-slate-200 transition active:scale-95"
+          title="ガラス波動シェーダー励起"
+        >
+          <span class="material-symbols-rounded text-base text-vaporPink">waves</span>
+          <span class="hidden sm:inline font-light">波動励起</span>
+        </button>
+      </div>
+    </nav>
+  </header>
+
+  <!-- Main Content Container -->
+  <main class="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 sm:pt-9 pb-28 md:pb-16 space-y-8 sm:space-y-10">
+
+    <!-- RESPONSIVE WORKSPACE: PC Multi-Column / Mobile Stacked Cards -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
+
+      <!-- LEFT / TOP COLUMN (7 cols on PC): Glass Dropzone + Interactive Waveform Studio -->
+      <div class="lg:col-span-7 space-y-6">
+
+        <!-- 1. Glass Liquid Dropzone Card -->
+        <div
+          id="drop-zone"
+          class="scroll-reveal aero-glass-card rounded-3xl p-6 sm:p-9 text-center cursor-pointer group transition-all duration-300 border-2 border-dashed border-white/25 hover:border-aeroLime/70"
+          role="button"
+          tabindex="0"
+          aria-label="OGG音声ファイルをドロップまたは選択"
+        >
+          <input
+            id="file-input"
+            type="file"
+            accept=".ogg,audio/ogg,application/ogg"
+            multiple
+            class="hidden"
+          />
+
+          <div class="relative z-10 flex flex-col items-center justify-center space-y-4">
+            <!-- Muted Frosted Orb Icon -->
+            <div class="w-16 h-16 sm:w-20 sm:h-20 rounded-full flex items-center justify-center bg-gradient-to-b from-slate-100/50 via-aeroSky/40 to-aeroAqua/50 shadow-aero-orb border border-white/45 group-hover:scale-105 transition-transform duration-500">
+              <span class="material-symbols-rounded text-4xl sm:text-5xl text-slate-900">audio_file</span>
+            </div>
+
+            <div class="space-y-1.5">
+              <p class="text-[11px] font-thin tracking-[0.28em] uppercase text-slate-300">
+                DRAG &amp; DROP OR TAP TO IMPORT
+              </p>
+              <h1 class="text-xl sm:text-2xl font-extrabold text-slate-100 tracking-tight">
+                OGGファイルをここにドロップ、または選択
+              </h1>
+              <p class="text-xs sm:text-sm font-light text-slate-300/80">
+                複数ファイルの一括バッチ変換に対応（.ogg / Ogg Vorbis / Ogg Opus）
+              </p>
+            </div>
+
+            <div class="pt-1">
+              <span class="aero-gel-btn inline-flex items-center gap-2 px-6 py-3 rounded-full text-slate-950 font-extrabold text-sm tracking-wide">
+                <span class="material-symbols-rounded text-xl">folder_open</span>
+                <span>音声ファイルを選択する</span>
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 2. Interactive Glass Wave Audio Analyzer & Preview Player -->
+        <div class="scroll-reveal aero-glass-card rounded-3xl p-5 sm:p-7 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5">
+              <div class="w-9 h-9 rounded-2xl bg-gradient-to-tr from-vaporPink/70 to-aeroSky/70 flex items-center justify-center border border-white/35 shadow-sm">
+                <span class="material-symbols-rounded text-slate-100 text-xl">equalizer</span>
+              </div>
+              <div>
+                <p class="text-[10px] font-thin tracking-[0.25em] uppercase text-slate-300">
+                  REALTIME GLASS WAVEFORM MONITOR
+                </p>
+                <h2 id="preview-track-title" class="text-sm sm:text-base font-bold text-slate-100 truncate max-w-[220px] sm:max-w-sm">
+                  ファイル未選択（サンプル波動待機中）
+                </h2>
+              </div>
+            </div>
+
+            <!-- Time Readout (Thin & Bold Weight Contrast) -->
+            <div class="flex items-baseline gap-1 px-3 py-1 rounded-full bg-slate-950/40 border border-white/15">
+              <span id="current-time-label" class="text-sm font-bold tabular-nums text-aeroLime">00:00</span>
+              <span class="text-xs font-thin text-white/40">/</span>
+              <span id="total-time-label" class="text-xs font-light tabular-nums text-slate-300">00:00</span>
+            </div>
+          </div>
+
+          <!-- Responsive Waveform Canvas Container -->
+          <div class="relative w-full h-36 sm:h-44 rounded-2xl overflow-hidden bg-slate-950/45 border border-white/15 shadow-inner">
+            <canvas id="waveform-canvas" class="w-full h-full block cursor-pointer"></canvas>
+            <div id="waveform-empty-hint" class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none text-center px-4">
+              <span class="material-symbols-rounded text-3xl text-slate-300/50 mb-1">multiline_chart</span>
+              <p class="text-xs font-light text-slate-300/65">
+                OGGを読み込むと高精細リキッド波形とスペクトルが表示されます
+              </p>
+            </div>
+          </div>
+
+          <!-- Playback Controls -->
+          <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+            <div class="flex items-center gap-2.5">
+              <button
+                id="play-pause-btn"
+                type="button"
+                disabled
+                class="aero-gel-btn w-12 h-12 rounded-full flex items-center justify-center text-slate-950 disabled:opacity-40 disabled:pointer-events-none"
+                aria-label="再生または一時停止"
+              >
+                <span id="play-pause-icon" class="material-symbols-rounded text-2xl">play_arrow</span>
+              </button>
+
+              <button
+                id="stop-btn"
+                type="button"
+                disabled
+                class="w-10 h-10 rounded-full flex items-center justify-center bg-white/10 hover:bg-white/15 border border-white/20 text-slate-200 disabled:opacity-40 disabled:pointer-events-none transition"
+                aria-label="停止"
+              >
+                <span class="material-symbols-rounded text-xl">stop</span>
+              </button>
+            </div>
+
+            <!-- Volume Slider -->
+            <div class="flex items-center gap-2.5 flex-1 max-w-[210px] bg-white/10 px-3.5 py-2 rounded-full border border-white/15">
+              <span class="material-symbols-rounded text-lg text-slate-300">volume_up</span>
+              <input
+                id="volume-slider"
+                type="range"
+                min="0"
+                max="1"
+                step="0.01"
+                value="0.85"
+                class="glass-slider w-full"
+                aria-label="プレビュー音量"
+              />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT / BOTTOM COLUMN (5 cols on PC): WAV Export Settings & Conversion Queue -->
+      <div class="lg:col-span-5 space-y-6">
+
+        <!-- 3. WAV Encoding Parameters Card -->
+        <div class="scroll-reveal aero-glass-card rounded-3xl p-5 sm:p-7 space-y-5">
+          <div class="flex items-center justify-between">
+            <div>
+              <span class="text-[10px] font-thin tracking-[0.26em] uppercase text-slate-300 block">
+                PCM ENCODER PARAMETERS
+              </span>
+              <h2 class="text-lg sm:text-xl font-extrabold text-slate-100">
+                WAV出力フォーマット設定
+              </h2>
+            </div>
+            <span class="material-symbols-rounded text-2xl text-aeroLime">tune</span>
+          </div>
+
+          <!-- Bit Depth Selection -->
+          <div class="space-y-2">
+            <label class="flex items-center justify-between text-xs font-medium text-slate-200">
+              <span>量子化ビット数（Bit Depth）</span>
+              <span class="font-thin text-slate-400">PCM / IEEE FLOAT</span>
+            </label>
+            <div class="grid grid-cols-3 gap-2" id="bit-depth-group">
+              <button
+                type="button"
+                data-bit="16"
+                class="option-pill active-pill py-2.5 px-2 rounded-2xl border text-center transition font-bold text-xs sm:text-sm bg-gradient-to-b from-aeroSky/35 to-aeroAqua/30 border-white/55 text-slate-100 shadow-sm"
+              >
+                <span class="block font-black text-sm sm:text-base">16-bit</span>
+                <span class="block text-[10px] font-light text-slate-200">標準CD音質</span>
+              </button>
+              <button
+                type="button"
+                data-bit="24"
+                class="option-pill py-2.5 px-2 rounded-2xl border border-white/15 bg-white/5 hover:bg-white/10 text-center transition text-xs sm:text-sm text-slate-300"
+              >
+                <span class="block font-black text-sm sm:text-base">24-bit</span>
+                <span class="block text-[10px] font-light text-slate-400">スタジオ高精細</span>
+              </button>
+              <button
+                type="button"
+                data-bit="32"
+                class="option-pill py-2.5 px-2 rounded-2xl border border-white/15 bg-white/5 hover:bg-white/10 text-center transition text-xs sm:text-sm text-slate-300"
+              >
+                <span class="block font-black text-sm sm:text-base">32-bit</span>
+                <span class="block text-[10px] font-light text-slate-400">Float浮動小数</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Sample Rate Selection -->
+          <div class="space-y-2">
+            <label for="sample-rate-select" class="flex items-center justify-between text-xs font-medium text-slate-200">
+              <span>サンプリング周波数（Sample Rate）</span>
+              <span class="font-thin text-slate-400">Hz</span>
+            </label>
+            <div class="relative">
+              <select
+                id="sample-rate-select"
+                class="w-full appearance-none rounded-2xl bg-slate-950/50 border border-white/20 px-4 py-3 text-sm font-bold text-slate-100 focus:outline-none focus:border-aeroLime transition cursor-pointer"
+              >
+                <option value="original">オリジナルを維持（推奨・自動検出）</option>
+                <option value="44100">44,100 Hz（音楽CD・標準）</option>
+                <option value="48000">48,000 Hz（映像制作・配信標準）</option>
+                <option value="96000">96,000 Hz（ハイレゾリューション）</option>
+              </select>
+              <span class="material-symbols-rounded absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-300 pointer-events-none">
+                expand_more
+              </span>
+            </div>
+          </div>
+
+          <!-- Channel Mode Selection -->
+          <div class="space-y-2">
+            <label class="flex items-center justify-between text-xs font-medium text-slate-200">
+              <span>チャンネル構成（Channels）</span>
+              <span class="font-thin text-slate-400">STEREO / MONO</span>
+            </label>
+            <div class="grid grid-cols-3 gap-2" id="channel-group">
+              <button
+                type="button"
+                data-ch="original"
+                class="ch-pill py-2 px-2 rounded-2xl border border-white/55 bg-gradient-to-b from-vaporPink/30 to-vaporViolet/30 text-slate-100 font-bold text-xs transition"
+              >
+                原音維持
+              </button>
+              <button
+                type="button"
+                data-ch="2"
+                class="ch-pill py-2 px-2 rounded-2xl border border-white/15 bg-white/5 hover:bg-white/10 text-slate-300 font-medium text-xs transition"
+              >
+                ステレオ (2ch)
+              </button>
+              <button
+                type="button"
+                data-ch="1"
+                class="ch-pill py-2 px-2 rounded-2xl border border-white/15 bg-white/5 hover:bg-white/10 text-slate-300 font-medium text-xs transition"
+              >
+                モノラル (1ch)
+              </button>
+            </div>
+          </div>
+
+          <!-- Desktop Primary Convert Action Button -->
+          <div class="pt-2 hidden md:block">
+            <button
+              id="convert-all-btn-desktop"
+              type="button"
+              disabled
+              class="vapor-gel-btn w-full py-4 px-6 rounded-2xl text-slate-100 font-black text-base tracking-wide flex items-center justify-center gap-2.5 disabled:opacity-40 disabled:pointer-events-none"
+            >
+              <span class="material-symbols-rounded text-2xl">bolt</span>
+              <span>すべてのOGGをWAVへ一括変換</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 4. File Queue & Conversion Results List -->
+        <div class="scroll-reveal aero-glass-card rounded-3xl p-5 sm:p-6 space-y-4">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="material-symbols-rounded text-xl text-aeroSky">queue_music</span>
+              <h3 class="text-base font-extrabold text-slate-100">
+                変換キュー一覧
+              </h3>
+              <span id="queue-count-badge" class="px-2.5 py-0.5 rounded-full text-xs font-black bg-white/10 border border-white/20 text-aeroLime">
+                0
+              </span>
+            </div>
+
+            <div class="flex items-center gap-2">
+              <button
+                id="download-all-btn"
+                type="button"
+                class="hidden items-center gap-1 px-3 py-1.5 rounded-full bg-aeroLime/20 hover:bg-aeroLime/30 border border-aeroLime/45 text-xs font-bold text-aeroLime transition"
+              >
+                <span class="material-symbols-rounded text-base">download_for_offline</span>
+                <span>全WAV保存</span>
+              </button>
+
+              <button
+                id="clear-queue-btn"
+                type="button"
+                class="hidden items-center gap-1 px-2.5 py-1.5 rounded-full bg-white/10 hover:bg-rose-400/20 border border-white/15 text-xs font-light text-slate-300 transition"
+              >
+                <span class="material-symbols-rounded text-base">delete_sweep</span>
+                <span>クリア</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Queue Container -->
+          <div id="file-list-container" class="space-y-3 max-h-[380px] overflow-y-auto pr-1">
+            <!-- Empty Placeholder -->
+            <div id="empty-queue-state" class="py-8 text-center space-y-2 border border-dashed border-white/15 rounded-2xl bg-white/5">
+              <span class="material-symbols-rounded text-3xl text-slate-400/50">library_music</span>
+              <p class="text-xs font-light text-slate-300/70">
+                まだOGGファイルが追加されていません
+              </p>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- FEATURE HIGHLIGHTS SECTION (Scroll-Animated Glass Cards) -->
+    <section class="scroll-reveal pt-2 sm:pt-4">
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-6">
+        <div class="aero-glass-card rounded-3xl p-5 sm:p-6 space-y-2.5">
+          <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-aeroLime/70 to-aeroSky/70 flex items-center justify-center text-slate-950 shadow-sm border border-white/40">
+            <span class="material-symbols-rounded text-2xl">shield_lock</span>
+          </div>
+          <p class="text-[10px] font-thin tracking-[0.24em] uppercase text-aeroLime">LOCAL SANDBOX</p>
+          <h4 class="text-base font-extrabold text-slate-100">完全ローカル高速処理</h4>
+          <p class="text-xs font-light leading-relaxed text-slate-300/80">
+            音声データはブラウザのメモリ空間内のみでデコードされ、外部クラウドへアップロードされることは一切ありません。
+          </p>
+        </div>
+
+        <div class="aero-glass-card rounded-3xl p-5 sm:p-6 space-y-2.5">
+          <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-aeroSky/70 to-vaporPink/70 flex items-center justify-center text-slate-100 shadow-sm border border-white/40">
+            <span class="material-symbols-rounded text-2xl">blur_on</span>
+          </div>
+          <p class="text-[10px] font-thin tracking-[0.24em] uppercase text-slate-300">REFRACTIVE SHADER</p>
+          <h4 class="text-base font-extrabold text-slate-100">レンズブラーガラス波動UI</h4>
+          <p class="text-xs font-light leading-relaxed text-slate-300/80">
+            ポインタ操作や音声再生の振幅に連動して屈折率が揺らぎ、被写界深度ボケを伴うWebGLリキッドガラスシェーダーを搭載しています。
+          </p>
+        </div>
+
+        <div class="aero-glass-card rounded-3xl p-5 sm:p-6 space-y-2.5">
+          <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-vaporPink/70 to-vaporViolet/70 flex items-center justify-center text-slate-100 shadow-sm border border-white/40">
+            <span class="material-symbols-rounded text-2xl">high_quality</span>
+          </div>
+          <p class="text-[10px] font-thin tracking-[0.24em] uppercase text-vaporPink">STUDIO RIFF WAV</p>
+          <h4 class="text-base font-extrabold text-slate-100">16 / 24 / 32-bit PCM対応</h4>
+          <p class="text-xs font-light leading-relaxed text-slate-300/80">
+            標準CD音質からDAW編集向けの32-bit Float、リサンプリング変換まで高品質なRIFF WAVヘッダを生成します。
+          </p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- MOBILE THUMB-FRIENDLY FLOATING ACTION BAR (Visible on Mobile/Tablet < md) -->
+  <div class="md:hidden fixed bottom-3 left-3 right-3 z-50">
+    <div class="aero-glass-card rounded-full p-2 flex items-center justify-between gap-2 shadow-vapor-glow">
+      <button
+        id="mobile-add-btn"
+        type="button"
+        class="flex items-center justify-center gap-1.5 px-4 py-3 rounded-full bg-white/10 border border-white/25 text-slate-100 font-bold text-xs active:scale-95 transition shrink-0"
+      >
+        <span class="material-symbols-rounded text-lg text-aeroLime">add_circle</span>
+        <span>追加</span>
+      </button>
+
+      <button
+        id="convert-all-btn-mobile"
+        type="button"
+        disabled
+        class="vapor-gel-btn flex-1 py-3 px-4 rounded-full text-slate-100 font-black text-xs tracking-wide flex items-center justify-center gap-1.5 disabled:opacity-40 disabled:pointer-events-none"
+      >
+        <span class="material-symbols-rounded text-lg">bolt</span>
+        <span>WAVへ一括変換</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Custom Non-Blocking Glass Toast Notification Container -->
+  <div id="toast-container" class="fixed top-20 right-4 left-4 sm:left-auto sm:w-96 z-50 pointer-events-none space-y-2"></div>
+
+  <script>
+    /**
+     * ============================================================================
+     * AERO WAVE // OGG TO WAV LIQUID GLASS CONVERTER
+     * Complete Browser-Native Audio Engine + WebGL Glass Wave Shader + Haptics
+     * ============================================================================
+     */
+
+    // ----------------------------------------------------------------------------
+    // 1. TACTILE HAPTICS ENGINE, TOAST NOTIFICATIONS & HTML ESCAPE HELPERS
+    // ----------------------------------------------------------------------------
+    const Haptics = {
+      enabled: true,
+      trigger(pattern = [15], clientX = null, clientY = null, targetEl = null) {
+        if (!this.enabled) return;
+
+        // Hardware Vibration API (Supported Mobile Browsers)
+        if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+          try {
+            navigator.vibrate(pattern);
+          } catch (_) {}
+        }
+
+        // Visual Haptic Pulse Ring
+        if (typeof clientX === 'number' && typeof clientY === 'number') {
+          const ring = document.createElement('div');
+          ring.className = 'haptic-ripple';
+          ring.style.left = `${clientX}px`;
+          ring.style.top = `${clientY}px`;
+          document.body.appendChild(ring);
+          setTimeout(() => ring.remove(), 600);
+        }
+
+        // Micro Tactile Spring Kick on Target Element
+        if (targetEl && targetEl.classList) {
+          targetEl.classList.remove('haptic-kick');
+          void targetEl.offsetWidth;
+          targetEl.classList.add('haptic-kick');
+        }
+      }
+    };
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    function showGlassToast(title, message, iconName = 'info', iconColorClass = 'text-aeroLime') {
+      const container = document.getElementById('toast-container');
+      if (!container) return;
+
+      const toast = document.createElement('div');
+      toast.className =
+        'aero-glass-card rounded-2xl p-3.5 shadow-vapor-glow pointer-events-auto flex items-start gap-3 transition-all duration-500 opacity-0 translate-y-2';
+      toast.innerHTML = `
+        <span class="material-symbols-rounded text-xl ${iconColorClass} shrink-0 mt-0.5">${escapeHtml(iconName)}</span>
+        <div class="min-w-0 flex-1">
+          <p class="text-xs font-extrabold text-slate-100">${escapeHtml(title)}</p>
+          <p class="text-[11px] font-light text-slate-300/85 mt-0.5 leading-snug">${escapeHtml(message)}</p>
+        </div>
+      `;
+
+      container.appendChild(toast);
+      requestAnimationFrame(() => {
+        toast.classList.remove('opacity-0', 'translate-y-2');
+      });
+
+      setTimeout(() => {
+        toast.classList.add('opacity-0', '-translate-y-2');
+        setTimeout(() => toast.remove(), 450);
+      }, 3600);
+    }
+
+    // ----------------------------------------------------------------------------
+    // 2. WEBGL GLASS REFRACTION & OPTICAL LENS BLUR WAVE SHADER BACKGROUND
+    // ----------------------------------------------------------------------------
+    const GlassShaderEngine = (() => {
+      const canvas = document.getElementById('glass-shader-canvas');
+      const gl = canvas.getContext('webgl') || canvas.getContext('experimental-webgl');
+
+      let mouse = { x: 0.5, y: 0.5, targetX: 0.5, targetY: 0.5 };
+      let waveEnergy = 0.22;
+      let targetWaveEnergy = 0.22;
+
+      function boostWave(amount = 0.9) {
+        targetWaveEnergy = Math.min(1.65, targetWaveEnergy + amount);
+      }
+
+      window.addEventListener('pointermove', (e) => {
+        mouse.targetX = e.clientX / Math.max(1, window.innerWidth);
+        mouse.targetY = 1.0 - e.clientY / Math.max(1, window.innerHeight);
+        targetWaveEnergy = Math.min(1.1, targetWaveEnergy + 0.025);
+      }, { passive: true });
+
+      window.addEventListener('pointerdown', (e) => {
+        mouse.targetX = e.clientX / Math.max(1, window.innerWidth);
+        mouse.targetY = 1.0 - e.clientY / Math.max(1, window.innerHeight);
+        boostWave(0.55);
+      }, { passive: true });
+
+      if (!gl) {
+        // Fallback if WebGL is unavailable
+        return { boostWave, setAudioLevel: () => {} };
+      }
+
+      const vertexSrc = `
+        attribute vec2 a_position;
+        void main() {
+          gl_Position = vec4(a_position, 0.0, 1.0);
+        }
+      `;
+
+      const fragmentSrc = `
+        precision mediump float;
+        uniform float u_time;
+        uniform vec2 u_resolution;
+        uniform vec2 u_mouse;
+        uniform float u_energy;
+
+        // Evaluate single sample of muted glass wave field
+        vec3 sampleGlassWave(vec2 fragCoord) {
+          vec2 uv = fragCoord / u_resolution.xy;
+          vec2 p = (fragCoord * 2.0 - u_resolution.xy) / min(u_resolution.x, u_resolution.y);
+
+          float distMouse = length(uv - u_mouse);
+          float ripple = sin(distMouse * 18.0 - u_time * 3.2) * exp(-distMouse * 3.4) * u_energy;
+
+          // Multi-layered soft glass wave interference
+          float w1 = sin(p.x * 2.6 + u_time * 0.72 + ripple * 3.2);
+          float w2 = cos(p.y * 2.3 - u_time * 0.62 + w1 * 0.75);
+          float w3 = sin((p.x + p.y) * 3.6 + u_time * 0.95 - ripple * 3.8);
+          float glassField = (w1 + w2 + w3) / 3.0;
+
+          // Diffused specular caustic highlights
+          float caustic = pow(max(0.0, 1.0 - abs(glassField)), 3.2);
+
+          // Desaturated Smoky Slate / Mist Mint / Pale Rose Vaporwave Palette
+          vec3 deepBase  = vec3(0.06, 0.08, 0.13);
+          vec3 mistSlate = vec3(0.36, 0.48, 0.56);
+          vec3 sageMint  = vec3(0.45, 0.58, 0.54);
+          vec3 dustyRose = vec3(0.56, 0.42, 0.50);
+
+          vec3 col = deepBase;
+          col = mix(col, mistSlate * 0.52, smoothstep(-0.65, 0.85, glassField) * 0.55);
+          col = mix(col, dustyRose * 0.46, smoothstep(0.15, 0.95, uv.x * 0.65 + sin(u_time * 0.25) * 0.2) * 0.48);
+          col += sageMint * caustic * (0.18 + 0.10 * u_energy);
+          col += vec3(0.76, 0.82, 0.88) * pow(caustic, 2.5) * 0.16;
+
+          // Soft refractive halo around pointer
+          float halo = exp(-distMouse * 4.5) * (0.14 + 0.12 * u_energy);
+          col += mix(mistSlate, dustyRose, sin(u_time * 0.7) * 0.5 + 0.5) * halo;
+
+          return col;
+        }
+
+        // Optical 9-tap Gaussian-like Lens Blur Kernel
+        void main() {
+          float blurRadius = min(u_resolution.x, u_resolution.y) * 0.018;
+          vec3 acc = vec3(0.0);
+
+          acc += sampleGlassWave(gl_FragCoord.xy) * 0.24;
+          acc += sampleGlassWave(gl_FragCoord.xy + vec2( blurRadius,  0.0)) * 0.12;
+          acc += sampleGlassWave(gl_FragCoord.xy + vec2(-blurRadius,  0.0)) * 0.12;
+          acc += sampleGlassWave(gl_FragCoord.xy + vec2( 0.0,  blurRadius)) * 0.12;
+          acc += sampleGlassWave(gl_FragCoord.xy + vec2( 0.0, -blurRadius)) * 0.12;
+          acc += sampleGlassWave(gl_FragCoord.xy + vec2( blurRadius * 0.75,  blurRadius * 0.75)) * 0.07;
+          acc += sampleGlassWave(gl_FragCoord.xy + vec2(-blurRadius * 0.75,  blurRadius * 0.75)) * 0.07;
+          acc += sampleGlassWave(gl_FragCoord.xy + vec2( blurRadius * 0.75, -blurRadius * 0.75)) * 0.07;
+          acc += sampleGlassWave(gl_FragCoord.xy + vec2(-blurRadius * 0.75, -blurRadius * 0.75)) * 0.07;
+
+          gl_FragColor = vec4(acc, 0.92);
+        }
+      `;
+
+      function compileShader(type, source) {
+        const shader = gl.createShader(type);
+        gl.shaderSource(shader, source);
+        gl.compileShader(shader);
+        if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+          gl.deleteShader(shader);
+          return null;
+        }
+        return shader;
+      }
+
+      const vs = compileShader(gl.VERTEX_SHADER, vertexSrc);
+      const fs = compileShader(gl.FRAGMENT_SHADER, fragmentSrc);
+      const program = gl.createProgram();
+      gl.attachShader(program, vs);
+      gl.attachShader(program, fs);
+      gl.linkProgram(program);
+      gl.useProgram(program);
+
+      const buffer = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+      gl.bufferData(
+        gl.ARRAY_BUFFER,
+        new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]),
+        gl.STATIC_DRAW
+      );
+
+      const posLoc = gl.getAttribLocation(program, 'a_position');
+      gl.enableVertexAttribArray(posLoc);
+      gl.vertexAttribPointer(posLoc, 2, gl.FLOAT, false, 0, 0);
+
+      const timeLoc = gl.getUniformLocation(program, 'u_time');
+      const resLoc = gl.getUniformLocation(program, 'u_resolution');
+      const mouseLoc = gl.getUniformLocation(program, 'u_mouse');
+      const energyLoc = gl.getUniformLocation(program, 'u_energy');
+
+      function resize() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 1.75);
+        canvas.width = Math.floor(window.innerWidth * dpr);
+        canvas.height = Math.floor(window.innerHeight * dpr);
+        gl.viewport(0, 0, canvas.width, canvas.height);
+      }
+
+      window.addEventListener('resize', resize);
+      resize();
+
+      let audioLevel = 0;
+      function setAudioLevel(lvl) {
+        audioLevel = lvl;
+      }
+
+      const startTime = performance.now();
+      function render(now) {
+        const elapsed = (now - startTime) * 0.001;
+        mouse.x += (mouse.targetX - mouse.x) * 0.06;
+        mouse.y += (mouse.targetY - mouse.y) * 0.06;
+
+        const baseTarget = 0.22 + audioLevel * 0.95;
+        targetWaveEnergy += (baseTarget - targetWaveEnergy) * 0.04;
+        waveEnergy += (targetWaveEnergy - waveEnergy) * 0.06;
+
+        gl.uniform1f(timeLoc, elapsed);
+        gl.uniform2f(resLoc, canvas.width, canvas.height);
+        gl.uniform2f(mouseLoc, mouse.x, mouse.y);
+        gl.uniform1f(energyLoc, waveEnergy);
+
+        gl.drawArrays(gl.TRIANGLES, 0, 6);
+        requestAnimationFrame(render);
+      }
+      requestAnimationFrame(render);
+
+      return { boostWave, setAudioLevel };
+    })();
+
+    // ----------------------------------------------------------------------------
+    // 3. EASING SCROLL REVEAL & PARALLAX CONTROLLER
+    // ----------------------------------------------------------------------------
+    function initScrollAnimations() {
+      const revealEls = document.querySelectorAll('.scroll-reveal');
+      const observer = new IntersectionObserver(
+        (entries) => {
+          entries.forEach((entry, idx) => {
+            if (entry.isIntersecting) {
+              setTimeout(() => {
+                entry.target.classList.add('is-visible');
+              }, idx * 70);
+              observer.unobserve(entry.target);
+            }
+          });
+        },
+        { threshold: 0.08, rootMargin: '0px 0px -24px 0px' }
+      );
+
+      revealEls.forEach((el) => observer.observe(el));
+    }
+
+    // ----------------------------------------------------------------------------
+    // 4. APPLICATION STATE & WEB AUDIO OGG -> WAV CONVERSION ENGINE
+    // ----------------------------------------------------------------------------
+    const AppState = {
+      files: [], // { id, file, name, size, status, wavBlob, wavUrl, wavSize, duration, sampleRate, channels, audioBuffer }
+      selectedBitDepth: 16,
+      selectedSampleRate: 'original',
+      selectedChannels: 'original',
+      activePreviewId: null,
+      audioCtx: null,
+      sourceNode: null,
+      analyserNode: null,
+      gainNode: null,
+      isPlaying: false,
+      startTime: 0,
+      pauseOffset: 0,
+      animFrameId: null
+    };
+
+    function getAudioContext() {
+      if (!AppState.audioCtx) {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        AppState.audioCtx = new AudioContextClass();
+      }
+      if (AppState.audioCtx.state === 'suspended') {
+        AppState.audioCtx.resume();
+      }
+      return AppState.audioCtx;
+    }
+
+    // Format Bytes to Human-Readable KB / MB
+    function formatBytes(bytes) {
+      if (!bytes || bytes <= 0) return '0 B';
+      const k = 1024;
+      const sizes = ['B', 'KB', 'MB', 'GB'];
+      const i = Math.floor(Math.log(bytes) / Math.log(k));
+      return `${(bytes / Math.pow(k, i)).toFixed(i === 0 ? 0 : 2)} ${sizes[i]}`;
+    }
+
+    // Format Seconds to MM:SS
+    function formatDuration(sec) {
+      if (!isFinite(sec) || sec < 0) return '00:00';
+      const m = Math.floor(sec / 60);
+      const s = Math.floor(sec % 60);
+      return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    }
+
+    // Resample & Channel Mix using OfflineAudioContext
+    async function processAudioBuffer(audioBuffer, targetSampleRateOpt, targetChannelsOpt) {
+      const targetRate =
+        targetSampleRateOpt === 'original'
+          ? audioBuffer.sampleRate
+          : parseInt(targetSampleRateOpt, 10);
+
+      const targetChannels =
+        targetChannelsOpt === 'original'
+          ? audioBuffer.numberOfChannels
+          : parseInt(targetChannelsOpt, 10);
+
+      // If no resampling and no channel count change needed, return original buffer
+      if (targetRate === audioBuffer.sampleRate && targetChannels === audioBuffer.numberOfChannels) {
+        return audioBuffer;
+      }
+
+      const targetLength = Math.max(1, Math.ceil(audioBuffer.duration * targetRate));
+      const offlineCtx = new OfflineAudioContext(targetChannels, targetLength, targetRate);
+      const source = offlineCtx.createBufferSource();
+      source.buffer = audioBuffer;
+      source.connect(offlineCtx.destination);
+      source.start(0);
+      return await offlineCtx.startRendering();
+    }
+
+    // Encode AudioBuffer to RIFF WAV Blob (16-bit PCM, 24-bit PCM, or 32-bit IEEE Float)
+    function encodeAudioBufferToWav(audioBuffer, bitDepth = 16) {
+      const numChannels = audioBuffer.numberOfChannels;
+      const sampleRate = audioBuffer.sampleRate;
+      const numFrames = audioBuffer.length;
+      const bytesPerSample = bitDepth / 8;
+      const blockAlign = numChannels * bytesPerSample;
+      const byteRate = sampleRate * blockAlign;
+      const dataSize = numFrames * blockAlign;
+      const headerSize = 44;
+      const totalSize = headerSize + dataSize;
+
+      const arrayBuffer = new ArrayBuffer(totalSize);
+      const view = new DataView(arrayBuffer);
+
+      // Helper to write ASCII strings
+      function writeString(offset, str) {
+        for (let i = 0; i < str.length; i++) {
+          view.setUint8(offset + i, str.charCodeAt(i));
+        }
+      }
+
+      // RIFF Chunk Descriptor
+      writeString(0, 'RIFF');
+      view.setUint32(4, 36 + dataSize, true);
+      writeString(8, 'WAVE');
+
+      // fmt Sub-chunk
+      writeString(12, 'fmt ');
+      view.setUint32(16, 16, true); // Subchunk1Size (16 for PCM/Float)
+      const audioFormat = bitDepth === 32 ? 3 : 1; // 1 = Linear PCM, 3 = IEEE Float
+      view.setUint16(20, audioFormat, true);
+      view.setUint16(22, numChannels, true);
+      view.setUint32(24, sampleRate, true);
+      view.setUint32(28, byteRate, true);
+      view.setUint16(32, blockAlign, true);
+      view.setUint16(34, bitDepth, true);
+
+      // data Sub-chunk
+      writeString(36, 'data');
+      view.setUint32(40, dataSize, true);
+
+      // Interleave channels
+      const channelData = [];
+      for (let ch = 0; ch < numChannels; ch++) {
+        channelData.push(audioBuffer.getChannelData(ch));
+      }
+
+      let offset = 44;
+      for (let i = 0; i < numFrames; i++) {
+        for (let ch = 0; ch < numChannels; ch++) {
+          let sample = channelData[ch][i];
+          // Clamp sample to [-1.0, 1.0]
+          sample = Math.max(-1, Math.min(1, sample));
+
+          if (bitDepth === 16) {
+            const intSample = sample < 0 ? sample * 0x8000 : sample * 0x7fff;
+            view.setInt16(offset, intSample, true);
+            offset += 2;
+          } else if (bitDepth === 24) {
+            const intSample = Math.round(sample < 0 ? sample * 0x800000 : sample * 0x7fffff);
+            view.setUint8(offset, intSample & 0xff);
+            view.setUint8(offset + 1, (intSample >> 8) & 0xff);
+            view.setUint8(offset + 2, (intSample >> 16) & 0xff);
+            offset += 3;
+          } else if (bitDepth === 32) {
+            view.setFloat32(offset, sample, true);
+            offset += 4;
+          }
+        }
+      }
+
+      return new Blob([arrayBuffer], { type: 'audio/wav' });
+    }
+
+    // ----------------------------------------------------------------------------
+    // 5. FILE INGESTION & QUEUE MANAGEMENT
+    // ----------------------------------------------------------------------------
+    async function handleIncomingFiles(fileList, clientX = null, clientY = null) {
+      const incoming = Array.from(fileList || []);
+      if (incoming.length === 0) return;
+
+      const validOggFiles = incoming.filter((f) => {
+        const lower = f.name.toLowerCase();
+        return lower.endsWith('.ogg') || lower.endsWith('.oga') || f.type.includes('ogg');
+      });
+
+      if (validOggFiles.length === 0) {
+        Haptics.trigger([30, 40, 30], clientX, clientY);
+        showGlassToast(
+          '非対応のファイル形式',
+          '拡張子が .ogg の音声ファイルを選択してください。',
+          'warning',
+          'text-amber-300'
+        );
+        return;
+      }
+
+      Haptics.trigger([18, 25, 22], clientX, clientY, document.getElementById('drop-zone'));
+      GlassShaderEngine.boostWave(1.1);
+
+      const ctx = getAudioContext();
+
+      for (const file of validOggFiles) {
+        const id = `ogg_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+        const item = {
+          id,
+          file,
+          name: file.name,
+          size: file.size,
+          status: 'decoding', // decoding | ready | converting | done | error
+          wavBlob: null,
+          wavUrl: null,
+          wavSize: 0,
+          duration: 0,
+          sampleRate: 0,
+          channels: 0,
+          audioBuffer: null
+        };
+        AppState.files.push(item);
+        renderFileList();
+
+        try {
+          const arrayBuf = await file.arrayBuffer();
+          const decoded = await ctx.decodeAudioData(arrayBuf);
+          item.audioBuffer = decoded;
+          item.duration = decoded.duration;
+          item.sampleRate = decoded.sampleRate;
+          item.channels = decoded.numberOfChannels;
+          item.status = 'ready';
+
+          // Automatically load first valid track into waveform previewer
+          if (!AppState.activePreviewId) {
+            selectPreviewTrack(item.id, false);
+          }
+        } catch (err) {
+          console.error('OGG Decode Error:', err);
+          item.status = 'error';
+          showGlassToast(
+            'デコードエラー',
+            `${file.name} のOGG音声データを解析できませんでした。`,
+            'error',
+            'text-rose-400'
+          );
+        }
+        renderFileList();
+      }
+
+      showGlassToast(
+        'OGGファイル読込完了',
+        `${validOggFiles.length}件の音声波形をガラススタジオに展開しました。`,
+        'check_circle',
+        'text-aeroLime'
+      );
+    }
+
+    // Convert a Single Queue Item to WAV
+    async function convertSingleItem(item) {
+      if (!item || !item.audioBuffer) return;
+
+      item.status = 'converting';
+      renderFileList();
+
+      // Yield briefly to allow UI glass spinner update
+      await new Promise((r) => setTimeout(r, 40));
+
+      try {
+        const processedBuffer = await processAudioBuffer(
+          item.audioBuffer,
+          AppState.selectedSampleRate,
+          AppState.selectedChannels
+        );
+        const wavBlob = encodeAudioBufferToWav(processedBuffer, AppState.selectedBitDepth);
+
+        if (item.wavUrl) {
+          URL.revokeObjectURL(item.wavUrl);
+        }
+
+        item.wavBlob = wavBlob;
+        item.wavUrl = URL.createObjectURL(wavBlob);
+        item.wavSize = wavBlob.size;
+        item.status = 'done';
+      } catch (err) {
+        console.error('WAV Encode Error:', err);
+        item.status = 'error';
+      }
+
+      renderFileList();
+    }
+
+    // Convert All Ready/Done Files in Queue
+    async function convertAllFiles(event) {
+      const convertible = AppState.files.filter((f) => f.audioBuffer);
+      if (convertible.length === 0) return;
+
+      Haptics.trigger([20, 30, 35], event?.clientX ?? null, event?.clientY ?? null, event?.currentTarget ?? null);
+      GlassShaderEngine.boostWave(1.6);
+
+      for (const item of convertible) {
+        await convertSingleItem(item);
+      }
+
+      Haptics.trigger([15, 20, 45]);
+      showGlassToast(
+        'WAV変換完了',
+        `${convertible.length}件の非圧縮WAVファイル（${AppState.selectedBitDepth}-bit）を生成しました。`,
+        'task_alt',
+        'text-aeroLime'
+      );
+    }
+
+    // Download Single WAV
+    function triggerDownload(item) {
+      if (!item || !item.wavUrl) return;
+      Haptics.trigger([16]);
+      const baseName = item.name.replace(/\.[^/.]+$/, '');
+      const a = document.createElement('a');
+      a.href = item.wavUrl;
+      a.download = `${baseName}.wav`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    }
+
+    // Download All Converted WAVs Sequentially
+    function downloadAllConverted() {
+      const doneItems = AppState.files.filter((f) => f.status === 'done' && f.wavUrl);
+      if (doneItems.length === 0) return;
+      Haptics.trigger([15, 25, 15]);
+      doneItems.forEach((item, index) => {
+        setTimeout(() => triggerDownload(item), index * 260);
+      });
+    }
+
+    // ----------------------------------------------------------------------------
+    // 6. INTERACTIVE WAVEFORM CANVAS & AUDIO PREVIEW PLAYER
+    // ----------------------------------------------------------------------------
+    const WaveformPlayer = (() => {
+      const canvas = document.getElementById('waveform-canvas');
+      const ctx = canvas.getContext('2d');
+      let peaks = [];
+
+      function computePeaks(audioBuffer, barCount = 120) {
+        if (!audioBuffer) return [];
+        const channel = audioBuffer.getChannelData(0);
+        const blockSize = Math.max(1, Math.floor(channel.length / barCount));
+        const result = [];
+        for (let i = 0; i < barCount; i++) {
+          let sum = 0;
+          const start = i * blockSize;
+          for (let j = 0; j < blockSize && start + j < channel.length; j++) {
+            const val = Math.abs(channel[start + j]);
+            if (val > sum) sum = val;
+          }
+          result.push(Math.max(0.06, sum));
+        }
+        return result;
+      }
+
+      function resizeCanvas() {
+        const rect = canvas.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+        canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        draw();
+      }
+
+      window.addEventListener('resize', resizeCanvas);
+
+      function loadBuffer(audioBuffer) {
+        peaks = computePeaks(audioBuffer, 110);
+        resizeCanvas();
+      }
+
+      function getProgress() {
+        const active = AppState.files.find((f) => f.id === AppState.activePreviewId);
+        if (!active || !active.duration) return 0;
+        if (AppState.isPlaying && AppState.audioCtx) {
+          const elapsed = AppState.audioCtx.currentTime - AppState.startTime;
+          return Math.min(1, Math.max(0, elapsed / active.duration));
+        }
+        return Math.min(1, Math.max(0, AppState.pauseOffset / active.duration));
+      }
+
+      function draw() {
+        const rect = canvas.getBoundingClientRect();
+        const w = rect.width;
+        const h = rect.height;
+        ctx.clearRect(0, 0, w, h);
+
+        if (peaks.length === 0) return;
+
+        const progress = getProgress();
+        const barWidth = w / peaks.length;
+        const centerY = h * 0.5;
+
+        // Live frequency energy modulation if playing
+        let freqBoost = 0;
+        if (AppState.isPlaying && AppState.analyserNode) {
+          const freqData = new Uint8Array(AppState.analyserNode.frequencyBinCount);
+          AppState.analyserNode.getByteFrequencyData(freqData);
+          let avg = 0;
+          for (let i = 0; i < 32; i++) avg += freqData[i];
+          freqBoost = (avg / 32 / 255) * 0.25;
+          GlassShaderEngine.setAudioLevel(avg / 32 / 255);
+        } else {
+          GlassShaderEngine.setAudioLevel(0);
+        }
+
+        for (let i = 0; i < peaks.length; i++) {
+          const ratio = i / peaks.length;
+          const x = i * barWidth;
+          const dynamicScale = AppState.isPlaying
+            ? 1 + Math.sin(i * 0.35 + performance.now() * 0.008) * freqBoost
+            : 1;
+          const amp = Math.min(0.92, peaks[i] * dynamicScale) * (h * 0.42);
+
+          const isPlayed = ratio <= progress;
+          const grad = ctx.createLinearGradient(0, centerY - amp, 0, centerY + amp);
+          if (isPlayed) {
+            grad.addColorStop(0, '#9ec2c9');
+            grad.addColorStop(0.5, '#8cb3a6');
+            grad.addColorStop(1, '#b88ca4');
+          } else {
+            grad.addColorStop(0, 'rgba(226, 234, 242, 0.34)');
+            grad.addColorStop(0.5, 'rgba(125, 162, 184, 0.22)');
+            grad.addColorStop(1, 'rgba(184, 140, 164, 0.18)');
+          }
+
+          ctx.fillStyle = grad;
+          const pillW = Math.max(2, barWidth * 0.64);
+          ctx.beginPath();
+          ctx.roundRect(x + (barWidth - pillW) * 0.5, centerY - amp, pillW, amp * 2, 4);
+          ctx.fill();
+        }
+
+        // Playhead Soft Frosted Line
+        const headX = progress * w;
+        ctx.strokeStyle = 'rgba(235, 242, 248, 0.85)';
+        ctx.lineWidth = 1.75;
+        ctx.shadowColor = 'rgba(158, 194, 201, 0.65)';
+        ctx.shadowBlur = 10;
+        ctx.beginPath();
+        ctx.moveTo(headX, 6);
+        ctx.lineTo(headX, h - 6);
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+
+        // Update Time Labels
+        const active = AppState.files.find((f) => f.id === AppState.activePreviewId);
+        if (active) {
+          const curSec = progress * active.duration;
+          document.getElementById('current-time-label').textContent = formatDuration(curSec);
+          document.getElementById('total-time-label').textContent = formatDuration(active.duration);
+        }
+      }
+
+      // Click / Tap on Waveform to Seek
+      canvas.addEventListener('click', (e) => {
+        const active = AppState.files.find((f) => f.id === AppState.activePreviewId);
+        if (!active || !active.audioBuffer) return;
+
+        const rect = canvas.getBoundingClientRect();
+        const clickRatio = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
+        const newOffset = clickRatio * active.duration;
+        Haptics.trigger([10], e.clientX, e.clientY);
+
+        const wasPlaying = AppState.isPlaying;
+        stopPlayback(false);
+        AppState.pauseOffset = newOffset;
+        if (wasPlaying) {
+          startPlayback();
+        } else {
+          draw();
+        }
+      });
+
+      return { loadBuffer, draw, resizeCanvas };
+    })();
+
+    function selectPreviewTrack(id, autoPlay = true) {
+      const item = AppState.files.find((f) => f.id === id);
+      if (!item || !item.audioBuffer) return;
+
+      stopPlayback(true);
+      AppState.activePreviewId = id;
+      AppState.pauseOffset = 0;
+
+      document.getElementById('preview-track-title').textContent = item.name;
+      document.getElementById('waveform-empty-hint').classList.add('hidden');
+      document.getElementById('play-pause-btn').disabled = false;
+      document.getElementById('stop-btn').disabled = false;
+      document.getElementById('total-time-label').textContent = formatDuration(item.duration);
+      document.getElementById('current-time-label').textContent = '00:00';
+
+      WaveformPlayer.loadBuffer(item.audioBuffer);
+      renderFileList();
+
+      if (autoPlay) {
+        startPlayback();
+      }
+    }
+
+    function startPlayback() {
+      const item = AppState.files.find((f) => f.id === AppState.activePreviewId);
+      if (!item || !item.audioBuffer) return;
+
+      const ctx = getAudioContext();
+      if (AppState.sourceNode) {
+        try { AppState.sourceNode.stop(); } catch (_) {}
+      }
+
+      const source = ctx.createBufferSource();
+      source.buffer = item.audioBuffer;
+
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = 128;
+
+      const gain = ctx.createGain();
+      gain.gain.value = parseFloat(document.getElementById('volume-slider').value || '0.85');
+
+      source.connect(analyser);
+      analyser.connect(gain);
+      gain.connect(ctx.destination);
+
+      const offset = AppState.pauseOffset >= item.duration ? 0 : AppState.pauseOffset;
+      AppState.startTime = ctx.currentTime - offset;
+      AppState.sourceNode = source;
+      AppState.analyserNode = analyser;
+      AppState.gainNode = gain;
+      AppState.isPlaying = true;
+
+      document.getElementById('play-pause-icon').textContent = 'pause';
+
+      source.onended = () => {
+        if (AppState.isPlaying) {
+          const elapsed = ctx.currentTime - AppState.startTime;
+          if (elapsed >= item.duration - 0.05) {
+            stopPlayback(true);
+          }
+        }
+      };
+
+      source.start(0, offset);
+
+      function tick() {
+        if (!AppState.isPlaying) return;
+        WaveformPlayer.draw();
+        AppState.animFrameId = requestAnimationFrame(tick);
+      }
+      tick();
+    }
+
+    function pausePlayback() {
+      if (!AppState.isPlaying || !AppState.audioCtx) return;
+      AppState.pauseOffset = AppState.audioCtx.currentTime - AppState.startTime;
+      AppState.isPlaying = false;
+      if (AppState.sourceNode) {
+        try { AppState.sourceNode.stop(); } catch (_) {}
+      }
+      cancelAnimationFrame(AppState.animFrameId);
+      document.getElementById('play-pause-icon').textContent = 'play_arrow';
+      WaveformPlayer.draw();
+    }
+
+    function stopPlayback(resetOffset = true) {
+      AppState.isPlaying = false;
+      if (AppState.sourceNode) {
+        try { AppState.sourceNode.stop(); } catch (_) {}
+      }
+      cancelAnimationFrame(AppState.animFrameId);
+      if (resetOffset) {
+        AppState.pauseOffset = 0;
+      }
+      document.getElementById('play-pause-icon').textContent = 'play_arrow';
+      WaveformPlayer.draw();
+    }
+
+    // ----------------------------------------------------------------------------
+    // 7. RENDER QUEUE UI
+    // ----------------------------------------------------------------------------
+    function renderFileList() {
+      const container = document.getElementById('file-list-container');
+      const emptyState = document.getElementById('empty-queue-state');
+      const countBadge = document.getElementById('queue-count-badge');
+      const desktopConvertBtn = document.getElementById('convert-all-btn-desktop');
+      const mobileConvertBtn = document.getElementById('convert-all-btn-mobile');
+      const downloadAllBtn = document.getElementById('download-all-btn');
+      const clearQueueBtn = document.getElementById('clear-queue-btn');
+
+      const totalCount = AppState.files.length;
+      const readyCount = AppState.files.filter((f) => f.audioBuffer).length;
+      const doneCount = AppState.files.filter((f) => f.status === 'done').length;
+
+      countBadge.textContent = String(totalCount);
+      desktopConvertBtn.disabled = readyCount === 0;
+      mobileConvertBtn.disabled = readyCount === 0;
+
+      if (totalCount === 0) {
+        emptyState.classList.remove('hidden');
+        clearQueueBtn.classList.add('hidden');
+        downloadAllBtn.classList.add('hidden');
+        // Remove all dynamic cards
+        Array.from(container.querySelectorAll('.queue-item-card')).forEach((el) => el.remove());
+        return;
+      }
+
+      emptyState.classList.add('hidden');
+      clearQueueBtn.classList.remove('hidden');
+      clearQueueBtn.classList.add('inline-flex');
+
+      if (doneCount > 0) {
+        downloadAllBtn.classList.remove('hidden');
+        downloadAllBtn.classList.add('inline-flex');
+      } else {
+        downloadAllBtn.classList.add('hidden');
+      }
+
+      // Rebuild queue cards cleanly
+      Array.from(container.querySelectorAll('.queue-item-card')).forEach((el) => el.remove());
+
+      AppState.files.forEach((item) => {
+        const isSelected = item.id === AppState.activePreviewId;
+        const card = document.createElement('div');
+        card.className = `queue-item-card rounded-2xl p-3.5 border transition-all ${
+          isSelected
+            ? 'bg-white/15 border-teal-200/55 shadow-sm'
+            : 'bg-white/5 border-white/15 hover:bg-white/10'
+        }`;
+
+        let statusBadge = '';
+        if (item.status === 'decoding') {
+          statusBadge = `<span class="inline-flex items-center gap-1 text-[11px] font-medium text-slate-200"><span class="material-symbols-rounded text-sm animate-spin">sync</span>解析中</span>`;
+        } else if (item.status === 'converting') {
+          statusBadge = `<span class="inline-flex items-center gap-1 text-[11px] font-bold text-rose-200"><span class="material-symbols-rounded text-sm animate-spin">autorenew</span>WAV生成中</span>`;
+        } else if (item.status === 'done') {
+          statusBadge = `<span class="inline-flex items-center gap-1 text-[11px] font-bold text-teal-200"><span class="material-symbols-rounded text-sm">check_circle</span>変換完了 (${formatBytes(item.wavSize)})</span>`;
+        } else if (item.status === 'error') {
+          statusBadge = `<span class="inline-flex items-center gap-1 text-[11px] font-bold text-rose-300"><span class="material-symbols-rounded text-sm">error</span>エラー</span>`;
+        } else {
+          statusBadge = `<span class="inline-flex items-center gap-1 text-[11px] font-light text-slate-300/75"><span class="material-symbols-rounded text-sm text-aeroSky">radio_button_checked</span>待機中</span>`;
+        }
+
+        const metaText = item.audioBuffer
+          ? `${formatDuration(item.duration)} // ${item.sampleRate}Hz // ${item.channels}ch // OGG ${formatBytes(item.size)}`
+          : `OGG ${formatBytes(item.size)}`;
+
+        card.innerHTML = `
+          <div class="flex items-center justify-between gap-2.5">
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-1.5">
+                <span class="material-symbols-rounded text-base ${isSelected ? 'text-teal-200' : 'text-slate-300/80'} shrink-0">music_note</span>
+                <p class="text-xs sm:text-sm font-bold text-slate-100 truncate">${escapeHtml(item.name)}</p>
+              </div>
+              <p class="text-[10px] font-thin tracking-wider text-slate-300/70 mt-0.5 truncate">${metaText}</p>
+              <div class="mt-1.5">${statusBadge}</div>
+            </div>
+
+            <div class="flex items-center gap-1.5 shrink-0">
+              ${
+                item.audioBuffer
+                  ? `<button type="button" data-action="preview" data-id="${item.id}" class="w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 flex items-center justify-center text-slate-200 transition" title="波形プレビュー">
+                      <span class="material-symbols-rounded text-lg">graphic_eq</span>
+                    </button>`
+                  : ''
+              }
+
+              ${
+                item.status === 'done'
+                  ? `<button type="button" data-action="download" data-id="${item.id}" class="aero-gel-btn px-3 py-2 rounded-xl text-slate-950 font-black text-xs flex items-center gap-1" title="WAVをダウンロード">
+                      <span class="material-symbols-rounded text-base">download</span>
+                      <span>WAV</span>
+                    </button>`
+                  : item.audioBuffer
+                  ? `<button type="button" data-action="convert" data-id="${item.id}" class="vapor-gel-btn px-3 py-2 rounded-xl text-slate-100 font-bold text-xs flex items-center gap-1" title="このファイルをWAV変換">
+                      <span class="material-symbols-rounded text-base">transform</span>
+                      <span>変換</span>
+                    </button>`
+                  : ''
+              }
+
+              <button type="button" data-action="remove" data-id="${item.id}" class="w-8 h-8 rounded-xl bg-white/5 hover:bg-rose-400/20 border border-white/15 flex items-center justify-center text-slate-300/60 hover:text-slate-100 transition" title="削除">
+                <span class="material-symbols-rounded text-base">close</span>
+              </button>
+            </div>
+          </div>
+        `;
+
+        container.appendChild(card);
+      });
+    }
+
+    // ----------------------------------------------------------------------------
+    // 8. EVENT LISTENERS & UI WIRING
+    // ----------------------------------------------------------------------------
+    document.addEventListener('DOMContentLoaded', () => {
+      initScrollAnimations();
+      WaveformPlayer.resizeCanvas();
+
+      const dropZone = document.getElementById('drop-zone');
+      const fileInput = document.getElementById('file-input');
+
+      // Dropzone Click / Keyboard
+      dropZone.addEventListener('click', (e) => {
+        Haptics.trigger([12], e.clientX, e.clientY, dropZone);
+        fileInput.click();
+      });
+
+      dropZone.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          fileInput.click();
+        }
+      });
+
+      document.getElementById('mobile-add-btn').addEventListener('click', (e) => {
+        Haptics.trigger([12], e.clientX, e.clientY, e.currentTarget);
+        fileInput.click();
+      });
+
+      fileInput.addEventListener('change', (e) => {
+        handleIncomingFiles(e.target.files);
+        fileInput.value = '';
+      });
+
+      // Drag & Drop Events
+      ['dragenter', 'dragover'].forEach((evtName) => {
+        dropZone.addEventListener(evtName, (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          dropZone.classList.add('border-aeroLime', 'scale-[1.01]');
+        });
+      });
+
+      ['dragleave', 'drop'].forEach((evtName) => {
+        dropZone.addEventListener(evtName, (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          dropZone.classList.remove('border-aeroLime', 'scale-[1.01]');
+        });
+      });
+
+      dropZone.addEventListener('drop', (e) => {
+        const dt = e.dataTransfer;
+        if (dt && dt.files) {
+          handleIncomingFiles(dt.files, e.clientX, e.clientY);
+        }
+      });
+
+      // Bit Depth Option Pills
+      document.querySelectorAll('#bit-depth-group .option-pill').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+          Haptics.trigger([14], e.clientX, e.clientY, btn);
+          AppState.selectedBitDepth = parseInt(btn.dataset.bit, 10);
+
+          document.querySelectorAll('#bit-depth-group .option-pill').forEach((el) => {
+            el.className =
+              'option-pill py-2.5 px-2 rounded-2xl border border-white/15 bg-white/5 hover:bg-white/10 text-center transition text-xs sm:text-sm text-slate-300';
+          });
+          btn.className =
+            'option-pill active-pill py-2.5 px-2 rounded-2xl border text-center transition font-bold text-xs sm:text-sm bg-gradient-to-b from-aeroSky/35 to-aeroAqua/30 border-white/55 text-slate-100 shadow-sm';
+        });
+      });
+
+      // Channel Option Pills
+      document.querySelectorAll('#channel-group .ch-pill').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+          Haptics.trigger([14], e.clientX, e.clientY, btn);
+          AppState.selectedChannels = btn.dataset.ch;
+
+          document.querySelectorAll('#channel-group .ch-pill').forEach((el) => {
+            el.className =
+              'ch-pill py-2 px-2 rounded-2xl border border-white/15 bg-white/5 hover:bg-white/10 text-slate-300 font-medium text-xs transition';
+          });
+          btn.className =
+            'ch-pill py-2 px-2 rounded-2xl border border-white/55 bg-gradient-to-b from-vaporPink/30 to-vaporViolet/30 text-slate-100 font-bold text-xs transition';
+        });
+      });
+
+      // Sample Rate Select
+      document.getElementById('sample-rate-select').addEventListener('change', (e) => {
+        Haptics.trigger([12]);
+        AppState.selectedSampleRate = e.target.value;
+      });
+
+      // Convert All Buttons (Desktop & Mobile)
+      document.getElementById('convert-all-btn-desktop').addEventListener('click', convertAllFiles);
+      document.getElementById('convert-all-btn-mobile').addEventListener('click', convertAllFiles);
+
+      // Download All & Clear Queue
+      document.getElementById('download-all-btn').addEventListener('click', downloadAllConverted);
+      document.getElementById('clear-queue-btn').addEventListener('click', (e) => {
+        Haptics.trigger([18, 25], e.clientX, e.clientY, e.currentTarget);
+        stopPlayback(true);
+        AppState.files.forEach((f) => {
+          if (f.wavUrl) URL.revokeObjectURL(f.wavUrl);
+        });
+        AppState.files = [];
+        AppState.activePreviewId = null;
+        document.getElementById('preview-track-title').textContent = 'ファイル未選択（サンプル波動待機中）';
+        document.getElementById('waveform-empty-hint').classList.remove('hidden');
+        document.getElementById('play-pause-btn').disabled = true;
+        document.getElementById('stop-btn').disabled = true;
+        document.getElementById('current-time-label').textContent = '00:00';
+        document.getElementById('total-time-label').textContent = '00:00';
+        WaveformPlayer.loadBuffer(null);
+        renderFileList();
+      });
+
+      // Queue Item Delegated Actions
+      document.getElementById('file-list-container').addEventListener('click', async (e) => {
+        const btn = e.target.closest('button[data-action]');
+        if (!btn) return;
+        const action = btn.dataset.action;
+        const id = btn.dataset.id;
+        const item = AppState.files.find((f) => f.id === id);
+        if (!item) return;
+
+        if (action === 'preview') {
+          Haptics.trigger([12], e.clientX, e.clientY, btn);
+          selectPreviewTrack(id, true);
+        } else if (action === 'convert') {
+          Haptics.trigger([16, 20], e.clientX, e.clientY, btn);
+          GlassShaderEngine.boostWave(1.2);
+          await convertSingleItem(item);
+          showGlassToast('WAV変換完了', `${item.name} をWAVへ変換しました。`, 'check_circle', 'text-aeroLime');
+        } else if (action === 'download') {
+          triggerDownload(item);
+        } else if (action === 'remove') {
+          Haptics.trigger([12], e.clientX, e.clientY);
+          if (item.wavUrl) URL.revokeObjectURL(item.wavUrl);
+          if (AppState.activePreviewId === id) {
+            stopPlayback(true);
+            AppState.activePreviewId = null;
+          }
+          AppState.files = AppState.files.filter((f) => f.id !== id);
+          renderFileList();
+        }
+      });
+
+      // Audio Preview Controls
+      document.getElementById('play-pause-btn').addEventListener('click', (e) => {
+        Haptics.trigger([14], e.clientX, e.clientY, e.currentTarget);
+        if (AppState.isPlaying) {
+          pausePlayback();
+        } else {
+          startPlayback();
+        }
+      });
+
+      document.getElementById('stop-btn').addEventListener('click', (e) => {
+        Haptics.trigger([14], e.clientX, e.clientY, e.currentTarget);
+        stopPlayback(true);
+      });
+
+      document.getElementById('volume-slider').addEventListener('input', (e) => {
+        if (AppState.gainNode) {
+          AppState.gainNode.gain.value = parseFloat(e.target.value);
+        }
+      });
+
+      // Top Navbar Haptics Toggle & Shader Wave Boost
+      document.getElementById('haptic-toggle-btn').addEventListener('click', (e) => {
+        Haptics.enabled = !Haptics.enabled;
+        const label = document.getElementById('haptic-state-label');
+        const icon = document.getElementById('haptic-icon');
+        if (Haptics.enabled) {
+          label.textContent = 'ON';
+          label.className = 'font-bold text-aeroLime';
+          icon.className = 'material-symbols-rounded text-base text-aeroLime';
+          Haptics.trigger([18, 25, 18], e.clientX, e.clientY, e.currentTarget);
+        } else {
+          label.textContent = 'OFF';
+          label.className = 'font-light text-white/60';
+          icon.className = 'material-symbols-rounded text-base text-white/50';
+        }
+      });
+
+      document.getElementById('wave-boost-btn').addEventListener('click', (e) => {
+        Haptics.trigger([15, 20, 30], e.clientX, e.clientY, e.currentTarget);
+        GlassShaderEngine.boostWave(1.8);
+      });
+    });
+  </script>
+</body>
+</html>
